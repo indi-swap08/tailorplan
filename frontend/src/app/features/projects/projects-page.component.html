@@ -1,0 +1,64 @@
+<section class="projects-container">
+  <h1>Projects</h1>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="project-form">
+    <label>
+      Code
+      <input type="text" formControlName="code" placeholder="PRJ-101" />
+    </label>
+
+    <label>
+      Name
+      <input type="text" formControlName="name" placeholder="Core Billing Modernization" />
+    </label>
+
+    <label>
+      Sponsor Name
+      <input type="text" formControlName="sponsorName" placeholder="Alex Rivera" />
+    </label>
+
+    <label>
+      PM Name
+      <input type="text" formControlName="pmName" placeholder="Swapna Sabu" />
+    </label>
+
+    <label>
+      Development Approach
+      <select formControlName="approach">
+        @for (opt of approaches; track opt) {
+          <option [value]="opt">{{ opt }}</option>
+        }
+      </select>
+    </label>
+
+    <button type="submit" [disabled]="form.invalid || submitting">
+      {{ submitting ? 'Saving...' : 'Create Project' }}
+    </button>
+
+    @if (errorMessage) {
+      <p class="error">{{ errorMessage }}</p>
+    }
+  </form>
+
+  <div class="project-list">
+    <h2>Existing Projects</h2>
+
+    @if (loading) {
+      <p>Loading projects...</p>
+    } @else if (projects.length === 0) {
+      <p>No projects yet. Create one above.</p>
+    } @else {
+      <ul>
+        @for (project of projects; track project.id) {
+          <li>
+            <strong>{{ project.code }}</strong> — {{ project.name }}
+            <span>({{ project.approach }})</span>
+            <small>Sponsor: {{ project.sponsorName }} | PM: {{ project.pmName }}</small>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  <app-artifact-checklist [project]="selectedProject" />
+</section>

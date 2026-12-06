@@ -1,0 +1,98 @@
+@if (project) {
+  <section class="checklist-panel">
+    <header class="checklist-header">
+      <div>
+        <h2>Tailored Checklist: {{ project.code }} — {{ project.name }}</h2>
+        <p class="subtitle">
+          Approach: <strong>{{ project.approach }}</strong> |
+          Required: <strong>{{ requiredCount }}</strong> of {{ artifacts.length }} |
+          Approved Required: <strong>{{ approvedRequiredCount }}</strong> / {{ requiredCount }}
+        </p>
+      </div>
+    </header>
+
+    <div class="filters">
+      <label>
+        Focus Area
+        <select [value]="selectedFocusArea" (change)="onFocusAreaChange($event)">
+          <option value="ALL">All Focus Areas</option>
+          @for (area of focusAreas; track area) {
+            <option [value]="area">{{ area }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Performance Domain
+        <select [value]="selectedDomain" (change)="onDomainChange($event)">
+          <option value="ALL">All Domains</option>
+          @for (domain of domains; track domain) {
+            <option [value]="domain">{{ domain }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="checkbox-filter">
+        <input
+          type="checkbox"
+          [checked]="onlyRequired"
+          (change)="onRequiredOnlyChange($event)"
+        />
+        Required by tailoring only
+      </label>
+    </div>
+
+    @if (errorMessage) {
+      <p class="error">{{ errorMessage }}</p>
+    }
+
+    @if (loading) {
+      <p>Loading tailored artifacts...</p>
+    } @else if (filteredArtifacts.length === 0) {
+      <p>No artifacts match the current filters.</p>
+    } @else {
+      <ul class="artifact-list">
+        @for (item of filteredArtifacts; track item.id) {
+          <li class="artifact-item" [class.optional]="!item.requiredByTailoring">
+            <div class="artifact-main">
+              <strong>{{ item.title }}</strong>
+              <span class="badge" [class.req]="item.requiredByTailoring">
+                {{ item.requiredByTailoring ? 'Required' : 'Tailored Optional' }}
+              </span>
+            </div>
+
+            <div class="artifact-controls">
+              <label class="inline-control">
+                <input
+                  type="checkbox"
+                  [checked]="item.requiredByTailoring"
+                  [disabled]="savingIds.has(item.id)"
+                  (change)="onToggleRequired(item, $event)"
+                />
+                Required
+              </label>
+
+              <label class="inline-control">
+                Status
+                <select
+                  [value]="item.status"
+                  [disabled]="savingIds.has(item.id)"
+                  (change)="onStatusChange(item, $event)"
+                >
+                  @for (st of statuses; track st) {
+                    <option [value]="st">{{ st }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+
+            <div class="artifact-meta">
+              <span>Focus: {{ item.focusArea }}</span>
+              <span>Domain: {{ item.performanceDomain }}</span>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
