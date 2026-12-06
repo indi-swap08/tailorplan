@@ -1,23 +1,48 @@
-import { Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  HostListener,
+  Input,
+  OnChanges,
+  SimpleChanges,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { ArtifactService } from '../../core/services/artifact.service';
 import {
   ArtifactStatus,
+  ArtifactType,
+  CreateArtifactPayload,
   FocusArea,
   PerformanceDomain,
   ProjectArtifact,
   ProjectSummary, UpdateArtifactPayload,
 } from '../../core/models/artifact.model';
+import { EnumLabelPipe } from '../../shared/pipes/enum-label.pipe';
 
 @Component({
   selector: 'app-artifact-checklist',
   standalone: true,
+  imports: [EnumLabelPipe],
   templateUrl: './artifact-checklist.component.html',
   styleUrl: './artifact-checklist.component.css',
 })
 export class ArtifactChecklistComponent implements OnChanges {
   private readonly artifactService = inject(ArtifactService);
 
+  // The app runs zoneless, so async (HTTP) updates must explicitly request a re-render.
+  private readonly cdr = inject(ChangeDetectorRef);
+
   @Input() project: ProjectSummary | null = null;
+
+  @ViewChild('newTitleInput')
+  set newTitleInput(ref: ElementRef<HTMLInputElement> | undefined) {
+    // Focus the title field as soon as the add form is rendered.
+    if (ref) {
+      setTimeout(() => ref.nativeElement.focus());
+    }
+  }
 
   readonly focusAreas: FocusArea[] = ['INITIATING', 'PLANNING'];
   readonly domains: PerformanceDomain[] = [
@@ -30,6 +55,25 @@ export class ArtifactChecklistComponent implements OnChanges {
     'RISK',
   ];
   readonly statuses: ArtifactStatus[] = ['NOT_STARTED', 'DRAFT', 'IN_REVIEW', 'APPROVED'];
+  readonly artifactTypes: ArtifactType[] = [
+    'CUSTOM',
+    'PROJECT_CHARTER',
+    'ASSUMPTION_LOG',
+    'STAKEHOLDER_REGISTER',
+    'PROJECT_MANAGEMENT_PLAN',
+    'SCOPE_MANAGEMENT_PLAN',
+    'REQUIREMENTS_DOCUMENTATION',
+    'WBS_OR_BACKLOG',
+    'SCHEDULE_MANAGEMENT_PLAN',
+    'COST_BUDGET_PLAN',
+    'STAKEHOLDER_ENGAGEMENT_PLAN',
+    'COMMUNICATIONS_PLAN',
+    'RESOURCE_SOURCING_PLAN',
+    'RISK_MANAGEMENT_PLAN',
+    'RISK_REGISTER',
+  ];
+  readonly titleMaxLength = 150;
+  readonly notesMaxLength = 500;
 
   artifacts: ProjectArtifact[] = [];
   selectedFocusArea: 'ALL' | FocusArea = 'ALL';
@@ -41,8 +85,16 @@ export class ArtifactChecklistComponent implements OnChanges {
 
   noteDrafts: Record<number, string> = {};
 
+  showAddForm = false;
+  creating = false;
+  addFormError = '';
+  lastAddedId: number | null = null;
+  newArtifact: CreateArtifactPayload = this.emptyArtifactDraft();
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['project']) {
+      this.closeAddForm();
+      this.lastAddedId = null;
       if (this.project) {
         this.loadArtifacts(this.project.id);
       } else {
@@ -57,6 +109,38 @@ export class ArtifactChecklistComponent implements OnChanges {
 
   get approvedRequiredCount(): number {
     return this.artifacts.filter((a) => a.requiredByTailoring && a.status === 'APPROVED').length;
+  }
+
+  get progressPercent(): number {
+    if (this.requiredCount === 0) {
+      return 0;
+    }
+    return Math.round((this.approvedRequiredCount / this.requiredCount) * 100);
+  }
+
+  get hasActiveFilters(): boolean {
+    return this.selectedFocusArea !== 'ALL' || this.selectedDomain !== 'ALL' || this.onlyRequired;
+  }
+
+  clearFilters(): void {
+    this.selectedFocusArea = 'ALL';
+    this.selectedDomain = 'ALL';
+    this.onlyRequired = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.showAddForm && !this.creating) {
+      this.closeAddForm();
+    }
+  }
+
+  isNoteDirty(item: ProjectArtifact): boolean {
+    return (this.noteDrafts[item.id] ?? '').trim() !== (item.tailoringNotes ?? '').trim();
+  }
+
+  resetNote(item: ProjectArtifact): void {
+    this.noteDrafts[item.id] = item.tailoringNotes ?? '';
   }
 
   get filteredArtifacts(): ProjectArtifact[] {
@@ -113,12 +197,17 @@ export class ArtifactChecklistComponent implements OnChanges {
     this.artifactService.updateArtifact(this.project.id, artifactId, payload).subscribe({
       next: (updated) => {
         this.artifacts = this.artifacts.map((a) => (a.id === updated.id ? updated : a));
+        if (payload.tailoringNotes !== undefined) {
+          this.noteDrafts[updated.id] = updated.tailoringNotes ?? '';
+        }
         this.savingIds.delete(artifactId);
+        this.cdr.markForCheck();
       },
       error: () => {
         this.errorMessage = 'Failed to update artifact. Reloading checklist to stay in sync.';
         this.savingIds.delete(artifactId);
         this.loadArtifacts(this.project!.id);
+        this.cdr.markForCheck();
       },
     });
   }
@@ -136,20 +225,127 @@ export class ArtifactChecklistComponent implements OnChanges {
         }
 
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.errorMessage = 'Unable to load tailored artifacts for this project.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
 
+  openAddForm(): void {
+    this.newArtifact = this.emptyArtifactDraft();
+    if (this.selectedFocusArea !== 'ALL') {
+      this.newArtifact.focusArea = this.selectedFocusArea;
+    }
+    if (this.selectedDomain !== 'ALL') {
+      this.newArtifact.performanceDomain = this.selectedDomain;
+    }
+    this.addFormError = '';
+    this.showAddForm = true;
+  }
+
+  closeAddForm(): void {
+    this.showAddForm = false;
+    this.addFormError = '';
+    this.creating = false;
+  }
+
+  onNewTitleInput(event: Event): void {
+    this.newArtifact.title = (event.target as HTMLInputElement).value;
+    if (this.addFormError && this.newArtifact.title.trim()) {
+      this.addFormError = '';
+    }
+  }
+
+  onNewFocusAreaChange(event: Event): void {
+    this.newArtifact.focusArea = (event.target as HTMLSelectElement).value as FocusArea;
+  }
+
+  onNewDomainChange(event: Event): void {
+    this.newArtifact.performanceDomain = (event.target as HTMLSelectElement)
+      .value as PerformanceDomain;
+  }
+
+  onNewTypeChange(event: Event): void {
+    this.newArtifact.artifactType = (event.target as HTMLSelectElement).value as ArtifactType;
+  }
+
+  onNewStatusChange(event: Event): void {
+    this.newArtifact.status = (event.target as HTMLSelectElement).value as ArtifactStatus;
+  }
+
+  onNewRequiredChange(event: Event): void {
+    this.newArtifact.requiredByTailoring = (event.target as HTMLInputElement).checked;
+  }
+
+  onNewNotesInput(event: Event): void {
+    this.newArtifact.tailoringNotes = (event.target as HTMLTextAreaElement).value;
+  }
+
+  submitNewArtifact(event: Event): void {
+    event.preventDefault();
+    if (!this.project || this.creating) {
+      return;
+    }
+
+    const title = this.newArtifact.title.trim();
+    if (!title) {
+      this.addFormError = 'Title is required.';
+      return;
+    }
+
+    const notes = this.newArtifact.tailoringNotes?.trim();
+    const payload: CreateArtifactPayload = {
+      ...this.newArtifact,
+      title,
+      tailoringNotes: notes ? notes : undefined,
+    };
+
+    this.creating = true;
+    this.addFormError = '';
+
+    this.artifactService.createArtifact(this.project.id, payload).subscribe({
+      next: (created) => {
+        this.artifacts = [...this.artifacts, created];
+        this.noteDrafts[created.id] = created.tailoringNotes ?? '';
+        this.lastAddedId = created.id;
+        this.creating = false;
+        this.showAddForm = false;
+        this.newArtifact = this.emptyArtifactDraft();
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.addFormError = 'Failed to add artifact. Please check the inputs and try again.';
+        this.creating = false;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private emptyArtifactDraft(): CreateArtifactPayload {
+    return {
+      focusArea: 'PLANNING',
+      performanceDomain: 'GOVERNANCE',
+      artifactType: 'CUSTOM',
+      title: '',
+      requiredByTailoring: true,
+      status: 'NOT_STARTED',
+      tailoringNotes: '',
+    };
+  }
+
   onNoteInput(artifactId: number, event: Event): void {
-    this.noteDrafts[artifactId] = (event.target as HTMLInputElement).value;
+    this.noteDrafts[artifactId] = (event.target as HTMLTextAreaElement).value;
   }
 
   saveNotes(item: ProjectArtifact): void {
     if (!this.project) {
+      return;
+    }
+    if (!this.isNoteDirty(item) || this.savingIds.has(item.id)) {
       return;
     }
     const draft = this.noteDrafts[item.id] ?? '';

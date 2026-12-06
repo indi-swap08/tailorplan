@@ -3,7 +3,10 @@ package com.be.tailorplan.service;
 import com.be.tailorplan.domain.Project;
 import com.be.tailorplan.domain.ProjectArtifact;
 import com.be.tailorplan.enums.ArtifactStatus;
+import com.be.tailorplan.enums.ArtifactType;
 import com.be.tailorplan.enums.DevelopmentApproach;
+import com.be.tailorplan.enums.FocusArea;
+import com.be.tailorplan.enums.PerformanceDomain;
 import com.be.tailorplan.repository.ProjectArtifactRepository;
 import com.be.tailorplan.repository.ProjectRepository;
 import org.springframework.http.HttpStatus;
@@ -44,6 +47,55 @@ public class ProjectService {
 
     public List<ProjectArtifact> getArtifactsForProject(Long projectId) {
         return artifactRepository.findByProjectId(projectId);
+    }
+
+    @Transactional
+    public ProjectArtifact addArtifact(
+            Long projectId,
+            FocusArea focusArea,
+            PerformanceDomain performanceDomain,
+            ArtifactType artifactType,
+            String title,
+            Boolean requiredByTailoring,
+            ArtifactStatus status,
+            String tailoringNotes
+    ) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Project " + projectId + " not found"
+                ));
+
+        if (focusArea == null || performanceDomain == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "focusArea and performanceDomain are required"
+            );
+        }
+        String trimmedTitle = title == null ? "" : title.trim();
+        if (trimmedTitle.isEmpty() || trimmedTitle.length() > 150) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "title is required and must be at most 150 characters"
+            );
+        }
+
+        ProjectArtifact artifact = new ProjectArtifact(
+                project,
+                focusArea,
+                performanceDomain,
+                artifactType != null ? artifactType : ArtifactType.CUSTOM,
+                trimmedTitle,
+                requiredByTailoring == null || requiredByTailoring
+        );
+        if (status != null) {
+            artifact.setStatus(status);
+        }
+        if (tailoringNotes != null && !tailoringNotes.trim().isEmpty()) {
+            artifact.setTailoringNotes(tailoringNotes.trim());
+        }
+
+        return artifactRepository.save(artifact);
     }
 
     @Transactional

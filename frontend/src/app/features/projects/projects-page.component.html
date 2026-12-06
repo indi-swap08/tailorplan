@@ -1,64 +1,136 @@
-<section class="projects-container">
-  <h1>Projects</h1>
+<section class="projects-panel">
+  <div class="card">
+    <div class="card-header">
+      <h2>Projects</h2>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        [attr.aria-expanded]="showCreateForm"
+        (click)="toggleCreateForm()"
+      >
+        {{ showCreateForm ? 'Close' : '+ New Project' }}
+      </button>
+    </div>
 
-  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="project-form">
-    <label>
-      Code
-      <input type="text" formControlName="code" placeholder="PRJ-101" />
-    </label>
+    @if (showCreateForm) {
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="project-form" novalidate>
+        <label>
+          Code *
+          <input
+            type="text"
+            formControlName="code"
+            placeholder="PRJ-101"
+            maxlength="32"
+            [class.invalid]="showError('code')"
+          />
+          @if (showError('code')) {
+            <small class="field-error">Project code is required (max 32 characters).</small>
+          }
+        </label>
 
-    <label>
-      Name
-      <input type="text" formControlName="name" placeholder="Core Billing Modernization" />
-    </label>
+        <label>
+          Name *
+          <input
+            type="text"
+            formControlName="name"
+            placeholder="Core Billing Modernization"
+            maxlength="150"
+            [class.invalid]="showError('name')"
+          />
+          @if (showError('name')) {
+            <small class="field-error">Project name is required.</small>
+          }
+        </label>
 
-    <label>
-      Sponsor Name
-      <input type="text" formControlName="sponsorName" placeholder="Alex Rivera" />
-    </label>
+        <label>
+          Sponsor Name *
+          <input
+            type="text"
+            formControlName="sponsorName"
+            placeholder="Alex Rivera"
+            maxlength="120"
+            [class.invalid]="showError('sponsorName')"
+          />
+          @if (showError('sponsorName')) {
+            <small class="field-error">Sponsor name is required.</small>
+          }
+        </label>
 
-    <label>
-      PM Name
-      <input type="text" formControlName="pmName" placeholder="Swapna Sabu" />
-    </label>
+        <label>
+          PM Name *
+          <input
+            type="text"
+            formControlName="pmName"
+            placeholder="Swapna Sabu"
+            maxlength="120"
+            [class.invalid]="showError('pmName')"
+          />
+          @if (showError('pmName')) {
+            <small class="field-error">Project manager name is required.</small>
+          }
+        </label>
 
-    <label>
-      Development Approach
-      <select formControlName="approach">
-        @for (opt of approaches; track opt) {
-          <option [value]="opt">{{ opt }}</option>
+        <label>
+          Development Approach
+          <select formControlName="approach">
+            @for (opt of approaches; track opt) {
+              <option [value]="opt">{{ opt | enumLabel }}</option>
+            }
+          </select>
+          <small class="hint">{{ approachHints[form.controls.approach.value] }}</small>
+        </label>
+
+        @if (errorMessage) {
+          <p class="alert alert-error" role="alert">{{ errorMessage }}</p>
         }
-      </select>
-    </label>
 
-    <button type="submit" [disabled]="form.invalid || submitting">
-      {{ submitting ? 'Saving...' : 'Create Project' }}
-    </button>
-
-    @if (errorMessage) {
-      <p class="error">{{ errorMessage }}</p>
+        <button type="submit" class="btn btn-primary" [disabled]="submitting">
+          {{ submitting ? 'Saving...' : 'Create Project' }}
+        </button>
+      </form>
     }
-  </form>
 
-  <div class="project-list">
-    <h2>Existing Projects</h2>
-
-    @if (loading) {
-      <p>Loading projects...</p>
-    } @else if (projects.length === 0) {
-      <p>No projects yet. Create one above.</p>
-    } @else {
-      <ul>
-        @for (project of projects; track project.id) {
-          <li>
-            <strong>{{ project.code }}</strong> — {{ project.name }}
-            <span>({{ project.approach }})</span>
-            <small>Sponsor: {{ project.sponsorName }} | PM: {{ project.pmName }}</small>
-          </li>
-        }
-      </ul>
+    @if (successMessage) {
+      <p class="alert alert-success" role="status">
+        <span>{{ successMessage }}</span>
+        <button type="button" class="btn-close" aria-label="Dismiss" (click)="successMessage = ''">×</button>
+      </p>
     }
+
+    <div class="project-list">
+      @if (loading) {
+        <p class="muted">Loading projects...</p>
+      } @else if (loadError) {
+        <div class="alert alert-error" role="alert">
+          <span>{{ loadError }}</span>
+          <button type="button" class="btn btn-sm" (click)="loadProjects()">Retry</button>
+        </div>
+      } @else if (projects.length === 0) {
+        <p class="muted">No projects yet. Create your first one above.</p>
+      } @else {
+        <ul role="listbox" aria-label="Projects">
+          @for (project of projects; track project.id) {
+            <li
+              role="option"
+              tabindex="0"
+              [attr.aria-selected]="isSelected(project)"
+              [class.selected]="isSelected(project)"
+              (click)="selectProject(project)"
+              (keydown.enter)="selectProject(project)"
+              (keydown.space)="$event.preventDefault(); selectProject(project)"
+            >
+              <div class="project-title">
+                <strong>{{ project.code }}</strong>
+                <span [class]="'approach-pill ' + project.approach.toLowerCase()">
+                  {{ project.approach | enumLabel }}
+                </span>
+              </div>
+              <span class="project-name">{{ project.name }}</span>
+              <small class="muted">Sponsor: {{ project.sponsorName }} · PM: {{ project.pmName }}</small>
+            </li>
+          }
+        </ul>
+      }
+    </div>
   </div>
-
-  <app-artifact-checklist [project]="selectedProject" />
 </section>

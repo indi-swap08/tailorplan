@@ -1,67 +1,249 @@
 @if (project) {
-  <section class="checklist-panel">
+  <section class="checklist-panel card">
     <header class="checklist-header">
-      <div>
-        <h2>Tailored Checklist: {{ project.code }} — {{ project.name }}</h2>
+      <div class="header-text">
+        <h2>{{ project.code }} — {{ project.name }}</h2>
         <p class="subtitle">
-          Approach: <strong>{{ project.approach }}</strong> |
-          Required: <strong>{{ requiredCount }}</strong> of {{ artifacts.length }} |
-          Approved Required: <strong>{{ approvedRequiredCount }}</strong> / {{ requiredCount }}
+          Tailored checklist · <strong>{{ project.approach | enumLabel }}</strong> approach
         </p>
       </div>
+      @if (!showAddForm) {
+        <button type="button" class="btn btn-primary" (click)="openAddForm()">+ Add Artifact</button>
+      }
     </header>
+
+    @if (!loading && artifacts.length > 0) {
+      <div class="progress-summary">
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-value">{{ artifacts.length }}</span>
+            <span class="stat-label">Total artifacts</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value">{{ requiredCount }}</span>
+            <span class="stat-label">Required</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value">{{ approvedRequiredCount }} / {{ requiredCount }}</span>
+            <span class="stat-label">Required approved</span>
+          </div>
+        </div>
+        <div
+          class="progress"
+          role="progressbar"
+          aria-label="Required artifacts approved"
+          [attr.aria-valuenow]="progressPercent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div class="progress-bar" [style.width.%]="progressPercent"></div>
+        </div>
+        <small class="muted">{{ progressPercent }}% of required artifacts approved</small>
+      </div>
+    }
+
+    @if (showAddForm) {
+      <form class="add-form" (submit)="submitNewArtifact($event)">
+        <div class="add-form-header field-wide">
+          <h3>New Artifact</h3>
+          <small class="muted">Press Esc to cancel</small>
+        </div>
+
+        <label class="field field-wide">
+          Title *
+          <input
+            #newTitleInput
+            type="text"
+            placeholder="e.g. Quality Management Plan"
+            [value]="newArtifact.title"
+            [attr.maxlength]="titleMaxLength"
+            [disabled]="creating"
+            [class.invalid]="!!addFormError"
+            (input)="onNewTitleInput($event)"
+          />
+          <small class="hint counter">{{ newArtifact.title.length }} / {{ titleMaxLength }}</small>
+        </label>
+
+        <label class="field">
+          Focus Area
+          <select [disabled]="creating" (change)="onNewFocusAreaChange($event)">
+            @for (area of focusAreas; track area) {
+              <option [value]="area" [selected]="area === newArtifact.focusArea">
+                {{ area | enumLabel }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          Performance Domain
+          <select [disabled]="creating" (change)="onNewDomainChange($event)">
+            @for (domain of domains; track domain) {
+              <option [value]="domain" [selected]="domain === newArtifact.performanceDomain">
+                {{ domain | enumLabel }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          Artifact Type
+          <select [disabled]="creating" (change)="onNewTypeChange($event)">
+            @for (type of artifactTypes; track type) {
+              <option [value]="type" [selected]="type === newArtifact.artifactType">
+                {{ type | enumLabel }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          Status
+          <select [disabled]="creating" (change)="onNewStatusChange($event)">
+            @for (st of statuses; track st) {
+              <option [value]="st" [selected]="st === newArtifact.status">{{ st | enumLabel }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field checkbox-field">
+          <input
+            type="checkbox"
+            [checked]="newArtifact.requiredByTailoring"
+            [disabled]="creating"
+            (change)="onNewRequiredChange($event)"
+          />
+          Required by tailoring
+        </label>
+
+        <label class="field field-wide">
+          Tailoring Notes
+          <textarea
+            rows="2"
+            placeholder="Why is this artifact needed for this project?"
+            [value]="newArtifact.tailoringNotes ?? ''"
+            [attr.maxlength]="notesMaxLength"
+            [disabled]="creating"
+            (input)="onNewNotesInput($event)"
+          ></textarea>
+          <small class="hint counter">
+            {{ (newArtifact.tailoringNotes ?? '').length }} / {{ notesMaxLength }}
+          </small>
+        </label>
+
+        @if (addFormError) {
+          <p class="alert alert-error field-wide" role="alert">{{ addFormError }}</p>
+        }
+
+        <div class="form-actions field-wide">
+          <button type="submit" class="btn btn-primary" [disabled]="creating || !newArtifact.title.trim()">
+            {{ creating ? 'Adding...' : 'Add Artifact' }}
+          </button>
+          <button type="button" class="btn" [disabled]="creating" (click)="closeAddForm()">
+            Cancel
+          </button>
+        </div>
+      </form>
+    }
 
     <div class="filters">
       <label>
         Focus Area
-        <select [value]="selectedFocusArea" (change)="onFocusAreaChange($event)">
-          <option value="ALL">All Focus Areas</option>
+        <select (change)="onFocusAreaChange($event)">
+          <option value="ALL" [selected]="selectedFocusArea === 'ALL'">All focus areas</option>
           @for (area of focusAreas; track area) {
-            <option [value]="area">{{ area }}</option>
+            <option [value]="area" [selected]="selectedFocusArea === area">{{ area | enumLabel }}</option>
           }
         </select>
       </label>
 
       <label>
         Performance Domain
-        <select [value]="selectedDomain" (change)="onDomainChange($event)">
-          <option value="ALL">All Domains</option>
+        <select (change)="onDomainChange($event)">
+          <option value="ALL" [selected]="selectedDomain === 'ALL'">All domains</option>
           @for (domain of domains; track domain) {
-            <option [value]="domain">{{ domain }}</option>
+            <option [value]="domain" [selected]="selectedDomain === domain">
+              {{ domain | enumLabel }}
+            </option>
           }
         </select>
       </label>
 
       <label class="checkbox-filter">
-        <input
-          type="checkbox"
-          [checked]="onlyRequired"
-          (change)="onRequiredOnlyChange($event)"
-        />
-        Required by tailoring only
+        <input type="checkbox" [checked]="onlyRequired" (change)="onRequiredOnlyChange($event)" />
+        Required only
       </label>
+
+      <div class="filter-summary">
+        <span class="muted">Showing {{ filteredArtifacts.length }} of {{ artifacts.length }}</span>
+        @if (hasActiveFilters) {
+          <button type="button" class="btn-link" (click)="clearFilters()">Clear filters</button>
+        }
+      </div>
     </div>
 
     @if (errorMessage) {
-      <p class="error">{{ errorMessage }}</p>
+      <p class="alert alert-error" role="alert">
+        <span>{{ errorMessage }}</span>
+        <button type="button" class="btn-close" aria-label="Dismiss" (click)="errorMessage = ''">×</button>
+      </p>
     }
 
     @if (loading) {
-      <p>Loading tailored artifacts...</p>
+      <ul class="artifact-list" aria-busy="true">
+        @for (i of [1, 2, 3]; track i) {
+          <li class="artifact-item skeleton"></li>
+        }
+      </ul>
+    } @else if (artifacts.length === 0) {
+      <p class="empty muted">This project has no artifacts yet. Use “Add Artifact” to create one.</p>
     } @else if (filteredArtifacts.length === 0) {
-      <p>No artifacts match the current filters.</p>
+      <p class="empty muted">
+        No artifacts match the current filters.
+        <button type="button" class="btn-link" (click)="clearFilters()">Clear filters</button>
+      </p>
     } @else {
       <ul class="artifact-list">
         @for (item of filteredArtifacts; track item.id) {
-          <li class="artifact-item" [class.optional]="!item.requiredByTailoring">
+          <li
+            class="artifact-item"
+            [class.optional]="!item.requiredByTailoring"
+            [class.approved]="item.status === 'APPROVED'"
+            [class.just-added]="item.id === lastAddedId"
+            [class.saving]="savingIds.has(item.id)"
+          >
             <div class="artifact-main">
-              <strong>{{ item.title }}</strong>
-              <span class="badge" [class.req]="item.requiredByTailoring">
-                {{ item.requiredByTailoring ? 'Required' : 'Tailored Optional' }}
-              </span>
+              <strong class="artifact-title">{{ item.title }}</strong>
+              <div class="badges">
+                <span [class]="'badge status ' + item.status.toLowerCase()">{{ item.status | enumLabel }}</span>
+                <span class="badge" [class.req]="item.requiredByTailoring">
+                  {{ item.requiredByTailoring ? 'Required' : 'Optional' }}
+                </span>
+                @if (item.artifactType === 'CUSTOM') {
+                  <span class="badge custom">Custom</span>
+                }
+              </div>
+            </div>
+
+            <div class="artifact-meta">
+              <span>{{ item.focusArea | enumLabel }}</span>
+              <span aria-hidden="true">·</span>
+              <span>{{ item.performanceDomain | enumLabel }}</span>
+              @if (savingIds.has(item.id)) {
+                <span class="saving-indicator">Saving…</span>
+              }
             </div>
 
             <div class="artifact-controls">
+              <label class="inline-control">
+                Status
+                <select [disabled]="savingIds.has(item.id)" (change)="onStatusChange(item, $event)">
+                  @for (st of statuses; track st) {
+                    <option [value]="st" [selected]="st === item.status">{{ st | enumLabel }}</option>
+                  }
+                </select>
+              </label>
+
               <label class="inline-control">
                 <input
                   type="checkbox"
@@ -69,26 +251,42 @@
                   [disabled]="savingIds.has(item.id)"
                   (change)="onToggleRequired(item, $event)"
                 />
-                Required
-              </label>
-
-              <label class="inline-control">
-                Status
-                <select
-                  [value]="item.status"
-                  [disabled]="savingIds.has(item.id)"
-                  (change)="onStatusChange(item, $event)"
-                >
-                  @for (st of statuses; track st) {
-                    <option [value]="st">{{ st }}</option>
-                  }
-                </select>
+                Required by tailoring
               </label>
             </div>
 
-            <div class="artifact-meta">
-              <span>Focus: {{ item.focusArea }}</span>
-              <span>Domain: {{ item.performanceDomain }}</span>
+            <div class="notes">
+              <textarea
+                rows="2"
+                placeholder="Add tailoring notes (why this artifact is needed or adapted)…"
+                [attr.aria-label]="'Tailoring notes for ' + item.title"
+                [value]="noteDrafts[item.id]"
+                [attr.maxlength]="notesMaxLength"
+                [disabled]="savingIds.has(item.id)"
+                (input)="onNoteInput(item.id, $event)"
+                (keydown.control.enter)="saveNotes(item)"
+              ></textarea>
+              @if (isNoteDirty(item)) {
+                <div class="notes-actions">
+                  <small class="muted">Unsaved changes · Ctrl+Enter to save</small>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    [disabled]="savingIds.has(item.id)"
+                    (click)="resetNote(item)"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [disabled]="savingIds.has(item.id)"
+                    (click)="saveNotes(item)"
+                  >
+                    Save notes
+                  </button>
+                </div>
+              }
             </div>
           </li>
         }

@@ -19,7 +19,8 @@ export type ArtifactType =
   | 'COMMUNICATIONS_PLAN'
   | 'RESOURCE_SOURCING_PLAN'
   | 'RISK_MANAGEMENT_PLAN'
-  | 'RISK_REGISTER';
+  | 'RISK_REGISTER'
+  | 'CUSTOM';
 
 export type ArtifactStatus = 'NOT_STARTED' | 'DRAFT' | 'IN_REVIEW' | 'APPROVED';
 
@@ -39,6 +40,16 @@ export interface ProjectSummary {
   code: string;
   name: string;
   approach: DevelopmentApproach;
+}
+
+export interface CreateArtifactPayload {
+  focusArea: FocusArea;
+  performanceDomain: PerformanceDomain;
+  artifactType: ArtifactType;
+  title: string;
+  requiredByTailoring: boolean;
+  status: ArtifactStatus;
+  tailoringNotes?: string;
 }
 
 export interface UpdateArtifactPayload {

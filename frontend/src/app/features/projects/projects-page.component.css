@@ -1,56 +1,114 @@
-.projects-container {
-  max-width: 720px;
-  margin: 2rem auto;
-  font-family: sans-serif;
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.card-header h2 {
+  font-size: 1.1rem;
 }
 
 .project-form {
   display: grid;
   gap: 0.75rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-label {
+.project-form label {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
   font-weight: 600;
+  font-size: 0.875rem;
 }
 
-input,
-select {
-  padding: 0.5rem;
-  font-size: 1rem;
+.project-form input,
+.project-form select {
+  padding: 0.5rem 0.6rem;
 }
 
-button {
-  width: fit-content;
-  padding: 0.6rem 1.2rem;
-  cursor: pointer;
+.project-form .alert {
+  margin: 0;
 }
 
 .project-list ul {
   list-style: none;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 0.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
 .project-list li {
   cursor: pointer;
-  padding: 0.75rem;
-  border: 1px solid #ddd;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid transparent;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.project-list li:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.project-list li:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .project-list li.selected {
-  background-color: yellow;
+  background: var(--color-primary-soft);
+  border-color: #bfdbfe;
+  border-left-color: var(--color-primary);
 }
 
-.error {
-  color: #b91c1c;
-  font-weight: 600;
+.project-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
 }
+
+.project-name {
+  font-size: 0.925rem;
+}
+
+.project-list small {
+  font-size: 0.78rem;
+}
+
+.approach-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.approach-pill.predictive {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.approach-pill.adaptive {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.approach-pill.hybrid {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+

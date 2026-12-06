@@ -2,7 +2,11 @@ package com.be.tailorplan.api;
 
 import com.be.tailorplan.domain.ProjectArtifact;
 import com.be.tailorplan.enums.ArtifactStatus;
+import com.be.tailorplan.enums.ArtifactType;
+import com.be.tailorplan.enums.FocusArea;
+import com.be.tailorplan.enums.PerformanceDomain;
 import com.be.tailorplan.service.ProjectService;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +26,24 @@ public class ArtifactController {
         return projectService.getArtifactsForProject(projectId);
     }
 
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectArtifact createArtifact(
+            @PathVariable Long projectId,
+            @RequestBody CreateArtifactRequest request
+    ) {
+        return projectService.addArtifact(
+                projectId,
+                request.focusArea(),
+                request.performanceDomain(),
+                request.artifactType(),
+                request.title(),
+                request.requiredByTailoring(),
+                request.status(),
+                request.tailoringNotes()
+        );
+    }
+
     @PatchMapping("/{artifactId}")
     public ProjectArtifact updateArtifact(
             @PathVariable Long projectId,
@@ -35,6 +57,17 @@ public class ArtifactController {
                 request.requiredByTailoring(),
                 request.tailoringNotes()
         );
+    }
+
+    public record CreateArtifactRequest(
+            FocusArea focusArea,
+            PerformanceDomain performanceDomain,
+            ArtifactType artifactType,
+            String title,
+            Boolean requiredByTailoring,
+            ArtifactStatus status,
+            String tailoringNotes
+    ) {
     }
 
     public record UpdateArtifactRequest(

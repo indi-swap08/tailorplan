@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProjectService } from '../../core/services/project.service';
 import {
@@ -6,36 +6,46 @@ import {
   DevelopmentApproach,
   Project,
 } from '../../core/models/project.model';
-import { ArtifactChecklistComponent } from '../workspace/artifact-checklist.component';
+import { EnumLabelPipe } from '../../shared/pipes/enum-label.pipe';
+
+type ProjectFormField = 'code' | 'name' | 'sponsorName' | 'pmName' | 'approach';
 
 @Component({
   selector: 'app-projects-page',
   standalone: true,
-  imports: [ReactiveFormsModule, ArtifactChecklistComponent],
+  imports: [ReactiveFormsModule, EnumLabelPipe],
   templateUrl: './projects-page.component.html',
   styleUrl: './projects-page.component.css',
 })
 export class ProjectsPageComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly projectService = inject(ProjectService);
+  // The app runs zoneless, so async (HTTP) updates must explicitly request a re-render.
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly approaches: DevelopmentApproach[] = ['PREDICTIVE', 'ADAPTIVE', 'HYBRID'];
+  readonly approachHints: Record<DevelopmentApproach, string> = {
+    PREDICTIVE: 'Plan-driven: scope, schedule and cost defined up front.',
+    ADAPTIVE: 'Iterative/agile: backlog-driven with frequent re-planning.',
+    HYBRID: 'Mix of predictive governance with adaptive delivery.',
+  };
 
   projects: Project[] = [];
   loading = false;
+  loadError = '';
   submitting = false;
   errorMessage = '';
+  successMessage = '';
+  showCreateForm = false;
   selectedProject: Project | null = null;
 
-  selectProject(project: Project): void {
-    this.selectedProject = project;
-  }
+  @Output() readonly projectSelected = new EventEmitter<Project>();
 
   readonly form = this.fb.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    sponsorName: ['', Validators.required],
-    pmName: ['', Validators.required],
+    code: ['', [Validators.required, Validators.maxLength(32)]],
+    name: ['', [Validators.required, Validators.maxLength(150)]],
+    sponsorName: ['', [Validators.required, Validators.maxLength(120)]],
+    pmName: ['', [Validators.required, Validators.maxLength(120)]],
     approach: ['HYBRID' as DevelopmentApproach, Validators.required],
   });
 
@@ -43,30 +53,66 @@ export class ProjectsPageComponent implements OnInit {
     this.loadProjects();
   }
 
+  selectProject(project: Project): void {
+    this.selectedProject = project;
+    this.successMessage = '';
+    this.projectSelected.emit(project);
+  }
+
+  isSelected(project: Project): boolean {
+    return this.selectedProject?.id === project.id;
+  }
+
+  toggleCreateForm(): void {
+    this.showCreateForm = !this.showCreateForm;
+    this.errorMessage = '';
+    this.successMessage = '';
+  }
+
+  showError(field: ProjectFormField): boolean {
+    const control = this.form.controls[field];
+    return control.invalid && (control.touched || control.dirty);
+  }
+
   loadProjects(): void {
     this.loading = true;
-    this.errorMessage = '';
+    this.loadError = '';
 
     this.projectService.getProjects().subscribe({
       next: (data) => {
         this.projects = data;
         this.loading = false;
+        this.showCreateForm = data.length === 0;
+        this.cdr.markForCheck();
       },
       error: () => {
-        this.errorMessage = 'Could not load projects from the API.';
+        this.loadError = 'Could not load projects. Make sure the backend is running on port 8080.';
         this.loading = false;
+        this.cdr.markForCheck();
       },
     });
   }
 
   onSubmit(): void {
-    if (this.form.invalid || this.submitting) {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.submitting) {
       return;
     }
 
     this.submitting = true;
     this.errorMessage = '';
-    const payload: CreateProjectRequest = this.form.getRawValue();
+    this.successMessage = '';
+    const raw = this.form.getRawValue();
+    const payload: CreateProjectRequest = {
+      ...raw,
+      code: raw.code.trim(),
+      name: raw.name.trim(),
+      sponsorName: raw.sponsorName.trim(),
+      pmName: raw.pmName.trim(),
+    };
 
     this.projectService.createProject(payload).subscribe({
       next: (created) => {
@@ -79,13 +125,17 @@ export class ProjectsPageComponent implements OnInit {
           approach: 'HYBRID',
         });
         this.submitting = false;
-
-        this.projects = [...this.projects, created];
+        this.showCreateForm = false;
         this.selectedProject = created;
+        this.projectSelected.emit(created);
+        this.successMessage = `Project ${created.code} created with a tailored artifact checklist.`;
+        this.cdr.markForCheck();
       },
       error: () => {
-        this.errorMessage = 'Failed to create project. Check backend logs or duplicate code.';
+        this.errorMessage =
+          'Failed to create project. The project code may already exist — try a different one.';
         this.submitting = false;
+        this.cdr.markForCheck();
       },
     });
   }

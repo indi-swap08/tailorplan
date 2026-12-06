@@ -1,3 +1,26 @@
 <main class="app-shell">
-  <app-projects-page />
+  <header class="page-header">
+    <h1>TailorPlan</h1>
+    <p class="page-subtitle">Initiating &amp; Planning living documentation, tailored per project.</p>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <app-projects-page (projectSelected)="onProjectSelected($event)" />
+    </aside>
+
+    <div class="workspace">
+      @if (selectedProject(); as project) {
+        <app-artifact-checklist [project]="project" />
+      } @else {
+        <div class="card empty-state">
+          <h2>No project selected</h2>
+          <p class="muted">
+            Select a project from the list, or create a new one, to view and manage its tailored
+            artifact checklist.
+          </p>
+        </div>
+      }
+    </div>
+  </div>
 </main>
