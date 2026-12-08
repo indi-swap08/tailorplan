@@ -1,0 +1,245 @@
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.history-header h2 {
+  font-size: 1.15rem;
+}
+
+.subtitle {
+  margin: 0.3rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.comment-form {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #f8fafc;
+}
+
+.comment-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field input[type='text'],
+.field select,
+.field textarea {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+textarea.invalid {
+  border-color: var(--color-danger);
+}
+
+.comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.comment-actions small {
+  margin-right: auto;
+}
+
+.comment-form .alert {
+  margin: 0;
+}
+
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.history-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.history-filters select {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+  min-width: 170px;
+}
+
+.history-filters .btn-link {
+  padding-bottom: 0.4rem;
+}
+
+.empty {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  margin: 0;
+}
+
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 0.9rem;
+  border-left: 2px solid var(--color-border);
+  display: grid;
+  gap: 0.65rem;
+  max-height: 32rem;
+  overflow-y: auto;
+  transition: opacity 0.15s;
+}
+
+.feed.refreshing {
+  opacity: 0.6;
+}
+
+.feed-item {
+  position: relative;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.feed-item::before {
+  content: '';
+  position: absolute;
+  left: calc(-0.9rem - 6px);
+  top: 0.9rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  border: 2px solid var(--color-surface);
+}
+
+.feed-item.comment {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.feed-item.comment::before {
+  background: #f59e0b;
+}
+
+.feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+}
+
+.feed-head time {
+  margin-left: auto;
+}
+
+.artifact-ref {
+  font-weight: 600;
+  color: #334155;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-summary {
+  margin: 0.35rem 0;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.feed-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.actor {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.diff {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.diff-old {
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  text-decoration: line-through;
+}
+
+.diff-new {
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.badge.type.comment {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge.type.project_created,
+.badge.type.approach_changed {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge.type.artifact_status_changed {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.badge.type.artifact_tailoring_changed,
+.badge.type.artifact_content_updated {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.badge.type.document_added {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge.type.document_removed {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}

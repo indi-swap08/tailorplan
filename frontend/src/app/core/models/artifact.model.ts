@@ -33,6 +33,7 @@ export interface ProjectArtifact {
   requiredByTailoring: boolean;
   status: ArtifactStatus;
   tailoringNotes?: string | null;
+  content?: string | null;
 }
 
 export interface ProjectSummary {
@@ -56,4 +57,5 @@ export interface UpdateArtifactPayload {
   status?: ArtifactStatus;
   requiredByTailoring?: boolean;
   tailoringNotes?: string;
+  content?: string;
 }

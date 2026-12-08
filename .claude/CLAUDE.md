@@ -3,15 +3,15 @@
 This file provides guidance to Claude Code when working with code in this repository.
 
 ## Project Context
-`tailorplan` is a monorepo with a Spring Boot 4.x backend (`backend/`) and an Angular standalone frontend (`frontend/`). It implements PMBOK® 8th Edition Initiating and Planning artifact tailoring based on `DevelopmentApproach` (`PREDICTIVE`, `ADAPTIVE`, `HYBRID`).
+`tailorplan` is a monorepo with a Spring Boot 4.x backend (`../backend`) and an Angular standalone frontend (`frontend/`). It implements PMBOK® 8th Edition Initiating and Planning artifact tailoring based on `DevelopmentApproach` (`PREDICTIVE`, `ADAPTIVE`, `HYBRID`).
 
 ## Common Commands
 
-### Backend (`backend/`)
+### Backend (`../backend`)
 - Run dev server: `./mvnw spring-boot:run`
 - Run tests: `./mvnw test`
 
-### Frontend (`frontend/`)
+### Frontend (`../frontend`)
 - Run dev server: `ng serve` (runs on `http://localhost:4200`)
 - Build: `ng build`
 

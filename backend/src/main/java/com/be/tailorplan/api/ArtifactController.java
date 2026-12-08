@@ -55,7 +55,8 @@ public class ArtifactController {
                 artifactId,
                 request.status(),
                 request.requiredByTailoring(),
-                request.tailoringNotes()
+                request.tailoringNotes(),
+                request.content()
         );
     }
 
@@ -73,7 +74,8 @@ public class ArtifactController {
     public record UpdateArtifactRequest(
             ArtifactStatus status,
             Boolean requiredByTailoring,
-            String tailoringNotes
+            String tailoringNotes,
+            String content
     ) {
     }
 }

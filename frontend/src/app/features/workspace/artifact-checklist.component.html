@@ -4,13 +4,36 @@
       <div class="header-text">
         <h2>{{ project.code }} — {{ project.name }}</h2>
         <p class="subtitle">
-          Tailored checklist · <strong>{{ project.approach | enumLabel }}</strong> approach
+          Tailored checklist ·
+          <label class="approach-switch">
+            <span class="sr-only">Development approach</span>
+            <select
+              aria-label="Development approach"
+              [disabled]="switchingApproach || loading"
+              (change)="onApproachChange($event)"
+            >
+              @for (a of approaches; track a) {
+                <option [value]="a" [selected]="a === project.approach">{{ a | enumLabel }}</option>
+              }
+            </select>
+          </label>
+          approach
+          @if (switchingApproach) {
+            · <span class="saving-indicator">Re-tailoring…</span>
+          }
         </p>
       </div>
       @if (!showAddForm) {
         <button type="button" class="btn btn-primary" (click)="openAddForm()">+ Add Artifact</button>
       }
     </header>
+
+    @if (approachMessage) {
+      <p class="alert alert-success" role="status">
+        <span>{{ approachMessage }}</span>
+        <button type="button" class="btn-close" aria-label="Dismiss" (click)="approachMessage = ''">×</button>
+      </p>
+    }
 
     @if (!loading && artifacts.length > 0) {
       <div class="progress-summary">
@@ -253,7 +276,25 @@
                 />
                 Required by tailoring
               </label>
+
+              <button
+                type="button"
+                class="btn btn-sm docs-toggle"
+                [class.active]="openDocumentIds.has(item.id)"
+                [attr.aria-expanded]="openDocumentIds.has(item.id)"
+                (click)="toggleDocuments(item)"
+              >
+                📎 Documents {{ openDocumentIds.has(item.id) ? '▴' : '▾' }}
+              </button>
             </div>
+
+            @if (openDocumentIds.has(item.id)) {
+              <app-artifact-documents
+                [projectId]="project.id"
+                [artifact]="item"
+                (changed)="onDocumentsChanged()"
+              />
+            }
 
             <div class="notes">
               <textarea

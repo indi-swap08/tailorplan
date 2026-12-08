@@ -1,0 +1,12 @@
+package com.be.tailorplan.enums;
+
+public enum HistoryEntryType {
+    COMMENT,
+    PROJECT_CREATED,
+    APPROACH_CHANGED,
+    ARTIFACT_STATUS_CHANGED,
+    ARTIFACT_TAILORING_CHANGED,
+    ARTIFACT_CONTENT_UPDATED,
+    DOCUMENT_ADDED,
+    DOCUMENT_REMOVED
+}

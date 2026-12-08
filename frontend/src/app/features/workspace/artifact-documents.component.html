@@ -1,0 +1,188 @@
+<div class="documents">
+  <div class="documents-toolbar">
+    <span class="documents-heading">Documents</span>
+    <div class="toolbar-actions" role="group" aria-label="Add documentation">
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.active]="addMode === 'link'"
+        [disabled]="busy"
+        (click)="openAdd('link')"
+      >
+        🔗 Link Drive
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.active]="addMode === 'upload'"
+        [disabled]="busy"
+        (click)="openAdd('upload')"
+      >
+        ⬆ Upload File
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        [class.active]="addMode === 'create'"
+        [disabled]="busy"
+        (click)="openAdd('create')"
+      >
+        ✎ Create Document
+      </button>
+    </div>
+  </div>
+
+  @if (addMode) {
+    <form class="doc-form" (submit)="submitAdd($event)" (keydown.escape)="cancelAdd()">
+      @if (addMode === 'link') {
+        <label class="doc-field">
+          Google Drive / external URL *
+          <input
+            type="text"
+            inputmode="url"
+            placeholder="https://drive.google.com/…"
+            [value]="formUrl"
+            [disabled]="busy"
+            (input)="onInput('formUrl', $event)"
+          />
+        </label>
+      }
+
+      @if (addMode === 'upload') {
+        <label class="doc-field">
+          File * <small class="hint">PDF, DOCX, XLSX, PNG… (max 20 MB)</small>
+          <input type="file" [disabled]="busy" (change)="onFileSelected($event)" />
+        </label>
+      }
+
+      <label class="doc-field">
+        Title {{ addMode === 'create' ? '*' : '' }}
+        @if (addMode !== 'create') {
+          <small class="hint">optional — defaults to the {{ addMode === 'link' ? 'URL' : 'file name' }}</small>
+        }
+        <input
+          type="text"
+          [value]="formTitle"
+          [attr.maxlength]="titleMaxLength"
+          [disabled]="busy"
+          (input)="onInput('formTitle', $event)"
+        />
+      </label>
+
+      @if (addMode === 'create') {
+        <label class="doc-field">
+          Content <small class="hint">Markdown, pre-filled with a template for this artifact type</small>
+          <textarea
+            rows="12"
+            class="editor"
+            [value]="formContent"
+            [disabled]="busy"
+            (input)="onInput('formContent', $event)"
+          ></textarea>
+        </label>
+      }
+
+      <div class="doc-form-actions">
+        <button type="submit" class="btn btn-primary btn-sm" [disabled]="!canSubmit">
+          {{ busy ? 'Saving…' : addMode === 'link' ? 'Save link' : addMode === 'upload' ? 'Upload' : 'Create' }}
+        </button>
+        <button type="button" class="btn btn-sm" [disabled]="busy" (click)="cancelAdd()">Cancel</button>
+      </div>
+    </form>
+  }
+
+  @if (errorMessage) {
+    <p class="alert alert-error" role="alert">
+      <span>{{ errorMessage }}</span>
+      <button type="button" class="btn-close" aria-label="Dismiss" (click)="errorMessage = ''">×</button>
+    </p>
+  }
+
+  @if (loading) {
+    <p class="muted small">Loading documents…</p>
+  } @else if (documents.length === 0) {
+    <p class="muted small">No documents yet — link a Drive file, upload one, or start a living document.</p>
+  } @else {
+    <ul class="doc-list">
+      @for (doc of documents; track doc.id) {
+        <li class="doc-item">
+          <div class="doc-row">
+            <span [class]="'badge source ' + doc.sourceType.toLowerCase()">{{ sourceLabels[doc.sourceType] }}</span>
+            <span class="doc-title" [title]="doc.title">{{ doc.title }}</span>
+            <span class="doc-meta muted">
+              @if (doc.sourceType === 'UPLOADED') {
+                {{ formatSize(doc.fileSize) }} ·
+              }
+              {{ doc.updatedAt | date: 'MMM d, y, HH:mm' }}
+            </span>
+            <span class="doc-actions">
+              @switch (doc.sourceType) {
+                @case ('DRIVE_LINK') {
+                  <a class="btn btn-sm" [href]="doc.externalUrl" target="_blank" rel="noopener noreferrer">Open ↗</a>
+                }
+                @case ('UPLOADED') {
+                  <a class="btn btn-sm" [href]="downloadUrl(doc)" [attr.download]="doc.fileName">Download</a>
+                }
+                @case ('CREATED') {
+                  <button type="button" class="btn btn-sm" (click)="toggleExpanded(doc)">
+                    {{ expandedId === doc.id ? 'Hide' : 'View' }}
+                  </button>
+                  <button type="button" class="btn btn-sm" [disabled]="busy" (click)="startEdit(doc)">Edit</button>
+                  <a class="btn btn-sm" [href]="downloadUrl(doc)">.md</a>
+                }
+              }
+              <button
+                type="button"
+                class="btn btn-sm btn-danger"
+                [disabled]="busy"
+                [attr.aria-label]="'Remove ' + doc.title"
+                (click)="remove(doc)"
+              >
+                Remove
+              </button>
+            </span>
+          </div>
+
+          @if (doc.sourceType === 'CREATED' && expandedId === doc.id) {
+            @if (editingId === doc.id) {
+              <div class="doc-editor">
+                <input
+                  type="text"
+                  aria-label="Document title"
+                  [value]="editTitle"
+                  [attr.maxlength]="titleMaxLength"
+                  [disabled]="busy"
+                  (input)="onInput('editTitle', $event)"
+                />
+                <textarea
+                  rows="14"
+                  class="editor"
+                  aria-label="Document content"
+                  [value]="editContent"
+                  [disabled]="busy"
+                  (input)="onInput('editContent', $event)"
+                  (keydown.control.enter)="saveEdit(doc)"
+                  (keydown.escape)="cancelEdit()"
+                ></textarea>
+                <div class="doc-form-actions">
+                  <small class="muted">Ctrl+Enter to save · Esc to cancel</small>
+                  <button type="button" class="btn btn-sm" [disabled]="busy" (click)="cancelEdit()">Cancel</button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [disabled]="busy || !editTitle.trim()"
+                    (click)="saveEdit(doc)"
+                  >
+                    {{ busy ? 'Saving…' : 'Save document' }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <pre class="doc-preview">{{ doc.content || '(empty document)' }}</pre>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

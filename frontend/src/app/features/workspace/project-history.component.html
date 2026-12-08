@@ -1,0 +1,130 @@
+@if (project) {
+  <section class="history-panel card">
+    <header class="history-header">
+      <div>
+        <h2>Activity &amp; Comments</h2>
+        <p class="subtitle">Audit trail of tailoring changes, documents and team notes.</p>
+      </div>
+      <button type="button" class="btn btn-sm" [disabled]="loading" (click)="reload()">
+        {{ loading ? 'Refreshing…' : '↻ Refresh' }}
+      </button>
+    </header>
+
+    <form class="comment-form" (submit)="postComment($event)">
+      <div class="comment-row">
+        <label class="field">
+          Author <small class="hint">optional</small>
+          <input
+            type="text"
+            placeholder="Defaults to the PM"
+            [value]="authorName"
+            [attr.maxlength]="authorMaxLength"
+            [disabled]="posting"
+            (input)="onAuthorInput($event)"
+          />
+        </label>
+        <label class="field">
+          Artifact <small class="hint">optional</small>
+          <select [disabled]="posting" (change)="onCommentArtifactChange($event)">
+            <option value="" [selected]="commentArtifactId === null">Whole project</option>
+            @for (a of artifacts; track a.id) {
+              <option [value]="a.id" [selected]="commentArtifactId === a.id">{{ a.title }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        Comment *
+        <textarea
+          rows="2"
+          placeholder="Share a decision, question or status update…"
+          [value]="comment"
+          [attr.maxlength]="commentMaxLength"
+          [disabled]="posting"
+          [class.invalid]="!!postError"
+          (input)="onCommentInput($event)"
+          (keydown.control.enter)="postComment()"
+        ></textarea>
+      </label>
+      @if (postError) {
+        <p class="alert alert-error" role="alert">{{ postError }}</p>
+      }
+      <div class="comment-actions">
+        <small class="muted">Ctrl+Enter to post</small>
+        <button type="submit" class="btn btn-primary btn-sm" [disabled]="posting || !comment.trim()">
+          {{ posting ? 'Posting…' : 'Post Comment' }}
+        </button>
+      </div>
+    </form>
+
+    <div class="history-filters">
+      <label>
+        Type
+        <select (change)="onFilterTypeChange($event)">
+          <option value="" [selected]="!filterType">All activity</option>
+          @for (t of entryTypes; track t) {
+            <option [value]="t" [selected]="filterType === t">{{ t | enumLabel }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Artifact
+        <select (change)="onFilterArtifactChange($event)">
+          <option value="" [selected]="filterArtifactId === null">All artifacts</option>
+          @for (a of artifacts; track a.id) {
+            <option [value]="a.id" [selected]="filterArtifactId === a.id">{{ a.title }}</option>
+          }
+        </select>
+      </label>
+      @if (hasFilters) {
+        <button type="button" class="btn-link" (click)="clearFilters()">Clear filters</button>
+      }
+    </div>
+
+    @if (errorMessage) {
+      <p class="alert alert-error" role="alert">
+        <span>{{ errorMessage }}</span>
+        <button type="button" class="btn-link" (click)="reload()">Retry</button>
+      </p>
+    }
+
+    @if (loading && entries.length === 0) {
+      <p class="muted empty">Loading history…</p>
+    } @else if (entries.length === 0) {
+      <p class="muted empty">
+        {{ hasFilters ? 'No activity matches the current filters.' : 'No activity recorded yet.' }}
+      </p>
+    } @else {
+      <ol class="feed" [class.refreshing]="loading">
+        @for (entry of entries; track entry.id) {
+          <li class="feed-item" [class.comment]="entry.entryType === 'COMMENT'">
+            <div class="feed-head">
+              <span [class]="'badge type ' + entry.entryType.toLowerCase()">{{ entry.entryType | enumLabel }}</span>
+              @if (entry.artifactTitle) {
+                <span class="artifact-ref" [title]="entry.artifactTitle">{{ entry.artifactTitle }}</span>
+              }
+              <time class="muted" [attr.datetime]="entry.createdAt" [title]="entry.createdAt | date: 'full'">
+                {{ entry.createdAt | date: 'MMM d, y, HH:mm' }}
+              </time>
+            </div>
+            <p class="feed-summary">{{ entry.summary }}</p>
+            <div class="feed-foot">
+              <span class="actor">— {{ entry.actorName || 'System' }}</span>
+              @if (hasDiff(entry)) {
+                <span class="diff">
+                  <span class="diff-old">
+                    {{ isEnumValue(entry.previousValue) ? (entry.previousValue | enumLabel) : displayValue(entry.previousValue) }}
+                  </span>
+                  <span aria-label="changed to">→</span>
+                  <span class="diff-new">
+                    {{ isEnumValue(entry.newValue) ? (entry.newValue | enumLabel) : displayValue(entry.newValue) }}
+                  </span>
+                </span>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  </section>
+}

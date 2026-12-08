@@ -59,6 +59,15 @@ export class ProjectsPageComponent implements OnInit {
     this.projectSelected.emit(project);
   }
 
+  /** Replaces a project in the list (e.g. after its approach was switched in the workspace). */
+  updateProject(updated: Project): void {
+    this.projects = this.projects.map((p) => (p.id === updated.id ? updated : p));
+    if (this.selectedProject?.id === updated.id) {
+      this.selectedProject = updated;
+    }
+    this.cdr.markForCheck();
+  }
+
   isSelected(project: Project): boolean {
     return this.selectedProject?.id === project.id;
   }

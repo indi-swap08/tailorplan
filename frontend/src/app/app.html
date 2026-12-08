@@ -11,7 +11,12 @@
 
     <div class="workspace">
       @if (selectedProject(); as project) {
-        <app-artifact-checklist [project]="project" />
+        <app-artifact-checklist
+          [project]="project"
+          (changed)="refreshHistory()"
+          (projectUpdated)="onProjectUpdated($event)"
+        />
+        <app-project-history [project]="project" [refreshKey]="historyRefreshKey()" />
       } @else {
         <div class="card empty-state">
           <h2>No project selected</h2>

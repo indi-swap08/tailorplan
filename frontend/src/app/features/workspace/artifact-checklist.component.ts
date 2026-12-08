@@ -2,14 +2,18 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
+  EventEmitter,
   HostListener,
   Input,
   OnChanges,
+  Output,
   SimpleChanges,
   ViewChild,
   inject,
 } from '@angular/core';
 import { ArtifactService } from '../../core/services/artifact.service';
+import { ProjectService } from '../../core/services/project.service';
+import { DevelopmentApproach, Project } from '../../core/models/project.model';
 import {
   ArtifactStatus,
   ArtifactType,
@@ -20,21 +24,28 @@ import {
   ProjectSummary, UpdateArtifactPayload,
 } from '../../core/models/artifact.model';
 import { EnumLabelPipe } from '../../shared/pipes/enum-label.pipe';
+import { ArtifactDocumentsComponent } from './artifact-documents.component';
 
 @Component({
   selector: 'app-artifact-checklist',
   standalone: true,
-  imports: [EnumLabelPipe],
+  imports: [EnumLabelPipe, ArtifactDocumentsComponent],
   templateUrl: './artifact-checklist.component.html',
   styleUrl: './artifact-checklist.component.css',
 })
 export class ArtifactChecklistComponent implements OnChanges {
   private readonly artifactService = inject(ArtifactService);
+  private readonly projectService = inject(ProjectService);
 
   // The app runs zoneless, so async (HTTP) updates must explicitly request a re-render.
   private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() project: ProjectSummary | null = null;
+
+  /** Emits whenever artifacts or their documents change, so dependent views (history) can refresh. */
+  @Output() readonly changed = new EventEmitter<void>();
+  /** Emits the updated project after its development approach was switched. */
+  @Output() readonly projectUpdated = new EventEmitter<Project>();
 
   @ViewChild('newTitleInput')
   set newTitleInput(ref: ElementRef<HTMLInputElement> | undefined) {
@@ -55,6 +66,7 @@ export class ArtifactChecklistComponent implements OnChanges {
     'RISK',
   ];
   readonly statuses: ArtifactStatus[] = ['NOT_STARTED', 'DRAFT', 'IN_REVIEW', 'APPROVED'];
+  readonly approaches: DevelopmentApproach[] = ['PREDICTIVE', 'ADAPTIVE', 'HYBRID'];
   readonly artifactTypes: ArtifactType[] = [
     'CUSTOM',
     'PROJECT_CHARTER',
@@ -84,6 +96,9 @@ export class ArtifactChecklistComponent implements OnChanges {
   errorMessage = '';
 
   noteDrafts: Record<number, string> = {};
+  openDocumentIds = new Set<number>();
+  switchingApproach = false;
+  approachMessage = '';
 
   showAddForm = false;
   creating = false;
@@ -93,8 +108,15 @@ export class ArtifactChecklistComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['project']) {
+      const previous = changes['project'].previousValue as ProjectSummary | null | undefined;
+      if (previous?.id === this.project?.id) {
+        // Same project with refreshed data (e.g. after an approach switch) — keep the UI state.
+        return;
+      }
       this.closeAddForm();
       this.lastAddedId = null;
+      this.openDocumentIds = new Set<number>();
+      this.approachMessage = '';
       if (this.project) {
         this.loadArtifacts(this.project.id);
       } else {
@@ -133,6 +155,55 @@ export class ArtifactChecklistComponent implements OnChanges {
     if (this.showAddForm && !this.creating) {
       this.closeAddForm();
     }
+  }
+
+  toggleDocuments(item: ProjectArtifact): void {
+    if (this.openDocumentIds.has(item.id)) {
+      this.openDocumentIds.delete(item.id);
+    } else {
+      this.openDocumentIds.add(item.id);
+    }
+  }
+
+  onDocumentsChanged(): void {
+    this.changed.emit();
+  }
+
+  onApproachChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const next = select.value as DevelopmentApproach;
+    if (!this.project || this.switchingApproach || next === this.project.approach) {
+      return;
+    }
+    const confirmed = confirm(
+      `Switch ${this.project.code} to the ${next.toLowerCase()} approach? Artifact titles and ` +
+        'required flags will be re-tailored; statuses, notes and documents are kept.',
+    );
+    if (!confirmed) {
+      select.value = this.project.approach;
+      return;
+    }
+
+    const projectId = this.project.id;
+    this.switchingApproach = true;
+    this.errorMessage = '';
+    this.approachMessage = '';
+    this.projectService.updateApproach(projectId, next).subscribe({
+      next: (updated) => {
+        this.switchingApproach = false;
+        this.approachMessage = `Checklist re-tailored for the ${next.toLowerCase()} approach.`;
+        this.projectUpdated.emit(updated);
+        this.loadArtifacts(projectId);
+        this.changed.emit();
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.switchingApproach = false;
+        select.value = this.project?.approach ?? next;
+        this.errorMessage = 'Failed to switch the development approach.';
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   isNoteDirty(item: ProjectArtifact): boolean {
@@ -201,6 +272,7 @@ export class ArtifactChecklistComponent implements OnChanges {
           this.noteDrafts[updated.id] = updated.tailoringNotes ?? '';
         }
         this.savingIds.delete(artifactId);
+        this.changed.emit();
         this.cdr.markForCheck();
       },
       error: () => {
@@ -315,6 +387,7 @@ export class ArtifactChecklistComponent implements OnChanges {
         this.creating = false;
         this.showAddForm = false;
         this.newArtifact = this.emptyArtifactDraft();
+        this.changed.emit();
         this.cdr.markForCheck();
       },
       error: () => {

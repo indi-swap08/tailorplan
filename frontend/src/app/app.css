@@ -53,3 +53,9 @@
   max-width: 420px;
   margin: 0 auto;
 }
+
+.workspace {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
